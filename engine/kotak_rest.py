@@ -1,4 +1,4 @@
-"""Read-only Kotak Neo REST session, NSE F&O master and quote client."""
+"""Read-only Kotak Neo REST session, NSE F&O master, quotes and candles."""
 from __future__ import annotations
 
 import os
@@ -47,6 +47,9 @@ def _api_error(response, step: str) -> str:
         message = message or str(
             body.get("message") or body.get("emsg") or body.get("description") or ""
         )
+        fault = body.get("fault")
+        if not message and isinstance(fault, dict):
+            message = str(fault.get("message") or "")
         data = body.get("data")
         if not message and isinstance(data, dict):
             message = str(data.get("message") or data.get("emsg") or "")
@@ -55,6 +58,12 @@ def _api_error(response, step: str) -> str:
 
 
 class KotakREST:
+    """Read-only REST client. No order endpoints are implemented."""
+
+    HISTORICAL_INTERVALS = {"1min": 30, "3min": 30, "5min": 30,
+                             "10min": 60, "15min": 60, "30min": 90,
+                             "60min": 90, "D": 180, "W": 180}
+
     def __init__(self, consumer_key: str, mobile: str, ucc: str):
         self.consumer_key = consumer_key.strip()
         self.mobile = _normalize_mobile(mobile)
@@ -83,11 +92,7 @@ class KotakREST:
         first = self.session.post(
             BASE_URL + "/login/1.0/tradeApiLogin",
             headers=self.headers,
-            json={
-                "mobileNumber": self.mobile,
-                "ucc": self.ucc,
-                "totp": totp,
-            },
+            json={"mobileNumber": self.mobile, "ucc": self.ucc, "totp": totp},
             timeout=20,
         )
         try:
@@ -165,3 +170,50 @@ class KotakREST:
         if isinstance(payload, dict):
             raise KotakRESTError(str(payload.get("emsg") or payload.get("message") or "Quote data missing."))
         raise KotakRESTError("Unexpected quote response format.")
+
+    def historical_candles(self, token, from_date: str, to_date: str,
+                           interval: str = "5min", exchange: str = "nse_fo"):
+        """Fetch read-only OHLCV candles for an active master-file token."""
+        if not self.base_url:
+            raise KotakRESTError("Login first.")
+        if interval not in self.HISTORICAL_INTERVALS:
+            raise ValueError("Unsupported historical interval.")
+        from datetime import date
+        try:
+            start, end = date.fromisoformat(from_date), date.fromisoformat(to_date)
+        except ValueError as exc:
+            raise ValueError("Dates must use YYYY-MM-DD.") from exc
+        if end < start:
+            raise ValueError("to_date cannot be earlier than from_date.")
+        if (end - start).days > self.HISTORICAL_INTERVALS[interval]:
+            raise ValueError("Date range exceeds Kotak's documented limit for this interval.")
+        if exchange not in {"nse_cm", "nse_fo", "bse_cm", "bse_fo"}:
+            raise ValueError("Unsupported historical exchange segment.")
+
+        url = self.base_url.rstrip("/") + "/market-data/1.0/historical/details"
+        response = self.session.get(
+            url,
+            headers={"Authorization": self.consumer_key, "Content-Type": "application/json"},
+            params={
+                "neosymbol": f"{exchange}|{token}",
+                "fromdate": from_date,
+                "todate": to_date,
+                "interval": interval,
+            },
+            timeout=30,
+        )
+        if not response.ok:
+            raise KotakRESTError(_api_error(response, "Historical candle request"))
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise KotakRESTError("Historical API returned invalid JSON.") from exc
+        if not isinstance(payload, dict) or str(payload.get("status", "")).lower() != "success":
+            fault = payload.get("fault", {}) if isinstance(payload, dict) else {}
+            message = fault.get("message") if isinstance(fault, dict) else None
+            raise KotakRESTError("Historical candle request failed" + (f": {message}" if message else "."))
+        data = payload.get("data") or {}
+        candles = data.get("candles") if isinstance(data, dict) else None
+        if not isinstance(candles, list):
+            raise KotakRESTError("Historical response has no candle array.")
+        return candles
