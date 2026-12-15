@@ -3,7 +3,6 @@ package com.whiteknightcapital.growmore
 import android.app.Activity
 import android.os.Bundle
 import android.graphics.Typeface
-import android.view.Gravity
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
@@ -49,25 +48,29 @@ class MainActivity : Activity() {
         content.addView(section("Capital settings"))
         content.addView(text("Enter total account capital (₹)"))
         val capitalInput = EditText(this).apply {
-            hint = "Example: 100000"
+            hint = "Example: 500000"
             inputType = 8194
             setSingleLine(true)
             textSize = 18f
         }
         content.addView(capitalInput)
 
-        val capitalResult = text("Maximum permitted deployment: —", 16f, true)
+        val capitalResult = text("Enter capital to calculate risk limits.", 16f, true)
         val calculate = Button(this).apply {
-            this.text = "CALCULATE 80% ALLOCATION"
+            this.text = "CALCULATE CAPITAL & RISK"
             setOnClickListener {
                 val capital = capitalInput.text.toString().trim().toDoubleOrNull()
                 if (capital == null || capital <= 0.0) {
                     capitalResult.text = "Enter a valid capital amount greater than zero."
                 } else {
                     val allowed = minOf(capital * 0.80, 1_000_000.0)
+                    val dailyLimit = allowed * 0.10
                     capitalResult.text =
-                        "Maximum permitted deployment: " + formatter.format(allowed) +
-                        "\nUnused reserve: " + formatter.format(capital - allowed)
+                        "Allowed trading fund (80%): " + formatter.format(allowed) +
+                        "\nDaily loss lock (10% of trading fund): " + formatter.format(dailyLimit) +
+                        "\nUnused reserve: " + formatter.format(capital - allowed) +
+                        "\nPer-trade 3% SL budget: based on actual trade deployment." +
+                        "\nPer-trade 5% hard loss cap: based on actual trade deployment."
                 }
             }
         }
@@ -75,11 +78,12 @@ class MainActivity : Activity() {
         content.addView(capitalResult)
 
         content.addView(section("Risk controls"))
-        content.addView(text("• Capital allocation: maximum 80%"))
-        content.addView(text("• Absolute deployment cap: ₹10,00,000"))
-        content.addView(text("• Daily loss lock: 10%"))
-        content.addView(text("• Per-trade loss: awaiting final definition"))
-        content.addView(text("• Emergency stop: required before live release"))
+        content.addView(text("• Trading allocation: maximum 80% of account"))
+        content.addView(text("• Absolute trading-fund cap: ₹10,00,000"))
+        content.addView(text("• Per-trade SL budget: 3% of deployed trade capital"))
+        content.addView(text("• Per-trade hard loss cap: 5% of deployed trade capital"))
+        content.addView(text("• Daily loss lock: 10% of permitted trading fund"))
+        content.addView(text("• Live orders: DISABLED"))
 
         content.addView(section("CALL / PUT scanner"))
         content.addView(text("Scanner status: NOT CONNECTED", 15f, true).apply {
@@ -87,8 +91,7 @@ class MainActivity : Activity() {
         })
         content.addView(text(
             "Kotak Neo market data is not connected yet. No live CALL/PUT recommendation " +
-                "or entry signal will be displayed until reliable market data and the " +
-                "strategy rules are verified."
+                "or entry signal will be displayed until reliable market data and strategy rules are verified."
         ))
 
         content.addView(section("GROW MORE • SMC + ICT"))
@@ -97,8 +100,7 @@ class MainActivity : Activity() {
         content.addView(text("Strategy engine: development stage — no automated signal enabled."))
 
         content.addView(section("Paper trading"))
-        content.addView(text("Paper mode is the only permitted mode in this build. " +
-            "Broker orders and live trading are disabled."))
+        content.addView(text("Paper mode only. Broker orders and live trading are disabled."))
         content.addView(text("Kotak Neo: NOT CONNECTED"))
 
         val scroll = ScrollView(this).apply {
