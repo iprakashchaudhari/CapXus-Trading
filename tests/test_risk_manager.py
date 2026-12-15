@@ -14,42 +14,50 @@ class RiskManagerTests(unittest.TestCase):
     def test_deployment_is_capped_at_ten_lakh(self):
         self.assertEqual(self.rm.max_deployment(Decimal("2000000")), Decimal("1000000"))
 
+    def test_daily_loss_limit_is_ten_percent_of_allowed_trading_fund(self):
+        # ₹5 lakh account -> ₹4 lakh allowed trading fund -> ₹40,000 daily lock.
+        self.assertEqual(self.rm.daily_loss_limit(Decimal("500000")), Decimal("40000.0000"))
+
+    def test_per_trade_budgets_are_based_on_actual_trade_deployment(self):
+        # ₹50,000 deployed -> ₹1,500 3% stop budget and ₹2,500 5% hard cap.
+        self.assertEqual(self.rm.per_trade_stop_budget(Decimal("50000")), Decimal("1500.00"))
+        self.assertEqual(self.rm.per_trade_max_loss(Decimal("50000")), Decimal("2500.00"))
+
     def test_live_mode_is_blocked(self):
         result = self.rm.check_entry(
-            mode=TradingMode.LIVE,
-            available_capital=Decimal("100000"),
-            proposed_deployment=Decimal("50000"),
-            daily_start_equity=Decimal("100000"),
-            current_equity=Decimal("100000"),
-            per_trade_loss_limit_defined=True,
-            stop_loss_defined=True,
+            mode=TradingMode.LIVE, available_capital=Decimal("100000"),
+            proposed_deployment=Decimal("50000"), daily_loss_so_far=Decimal("0"),
+            proposed_stop_loss_amount=Decimal("1500"),
         )
         self.assertFalse(result.allowed)
         self.assertIn("LIVE mode", result.reason)
 
     def test_daily_loss_limit_blocks_entry(self):
         result = self.rm.check_entry(
-            mode=TradingMode.PAPER,
-            available_capital=Decimal("100000"),
-            proposed_deployment=Decimal("50000"),
-            daily_start_equity=Decimal("100000"),
-            current_equity=Decimal("90000"),
-            per_trade_loss_limit_defined=True,
-            stop_loss_defined=True,
+            mode=TradingMode.PAPER, available_capital=Decimal("100000"),
+            proposed_deployment=Decimal("50000"), daily_loss_so_far=Decimal("8000"),
+            proposed_stop_loss_amount=Decimal("1500"),
         )
+        # ₹1 lakh account -> ₹80,000 trading fund -> ₹8,000 daily lock.
         self.assertFalse(result.allowed)
         self.assertIn("Daily loss", result.reason)
 
-    def test_undefined_trade_risk_blocks_entry(self):
+    def test_trade_stop_loss_over_three_percent_is_blocked(self):
         result = self.rm.check_entry(
-            mode=TradingMode.PAPER,
-            available_capital=Decimal("100000"),
-            proposed_deployment=Decimal("50000"),
-            daily_start_equity=Decimal("100000"),
-            current_equity=Decimal("99000"),
+            mode=TradingMode.PAPER, available_capital=Decimal("100000"),
+            proposed_deployment=Decimal("50000"), daily_loss_so_far=Decimal("0"),
+            proposed_stop_loss_amount=Decimal("1501"),
         )
         self.assertFalse(result.allowed)
-        self.assertIn("Per-trade loss", result.reason)
+        self.assertIn("3% stop-loss", result.reason)
+
+    def test_valid_paper_trade_is_allowed(self):
+        result = self.rm.check_entry(
+            mode=TradingMode.PAPER, available_capital=Decimal("100000"),
+            proposed_deployment=Decimal("50000"), daily_loss_so_far=Decimal("0"),
+            proposed_stop_loss_amount=Decimal("1500"),
+        )
+        self.assertTrue(result.allowed)
 
 
 if __name__ == "__main__":
