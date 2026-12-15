@@ -52,7 +52,7 @@ def load_fno_rows(path: Path) -> list[dict]:
 
 
 def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
-                     lookback_days: int = 10) -> dict:
+                     lookback_days: int = 10, max_fvg_zones: int = 10) -> dict:
     """Analyze historical FUTSTK candles; output research labels only."""
     today = datetime.now(IST).date()
     start = today - timedelta(days=lookback_days)
@@ -74,12 +74,17 @@ def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
             continue
 
     result = scan_smc_ict(candles)
+    if max_fvg_zones < 1 or max_fvg_zones > 50:
+        raise ValueError("max_fvg_zones must be between 1 and 50.")
+    latest_gaps = result.fair_value_gaps[-max_fvg_zones:]
     return {
         "status": "OK" if result.bias != "INSUFFICIENT_DATA" else "INSUFFICIENT_DATA",
         "instrument": future["symbol"],
         "interval": interval,
         "candles_received": len(candles),
         "bias": result.bias,
+        "fvg_zones_total": len(result.fair_value_gaps),
+        "fvg_zones_returned": len(latest_gaps),
         "fair_value_gaps": [
             {
                 "direction": gap.direction,
@@ -87,7 +92,7 @@ def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
                 "upper": gap.upper,
                 "candle_index": gap.candle_index,
             }
-            for gap in result.fair_value_gaps
+            for gap in latest_gaps
         ],
         "label": "PAPER RESEARCH ONLY — NOT A TRADE SIGNAL",
         "note": result.note,
@@ -106,6 +111,9 @@ def main() -> int:
         lookback_days = int(config.get("historical_lookback_days", 10))
         if lookback_days < 1 or lookback_days > 30:
             raise ValueError("historical_lookback_days must be between 1 and 30.")
+        max_fvg_zones = int(config.get("max_fvg_zones", 10))
+        if max_fvg_zones < 1 or max_fvg_zones > 50:
+            raise ValueError("max_fvg_zones must be between 1 and 50.")
 
         broker = KotakREST.from_environment()
         broker.login()
@@ -163,7 +171,8 @@ def main() -> int:
 
             try:
                 item["smc_ict_research"] = research_smc_ict(
-                    broker, future, interval=interval, lookback_days=lookback_days
+                    broker, future, interval=interval, lookback_days=lookback_days,
+                    max_fvg_zones=max_fvg_zones
                 )
             except Exception as exc:
                 item["smc_ict_research"] = {
