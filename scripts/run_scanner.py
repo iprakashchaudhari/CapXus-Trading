@@ -8,7 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from engine.kotak_rest import KotakREST
-from engine.smc_ict import Candle, scan as scan_smc_ict
+from engine.smc_ict import Candle, analyze_structure, scan as scan_smc_ict
 
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -83,6 +83,7 @@ def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
         "interval": interval,
         "candles_received": len(candles),
         "bias": result.bias,
+        "market_structure": analyze_structure(candles),
         "fvg_zones_total": len(result.fair_value_gaps),
         "fvg_zones_returned": len(latest_gaps),
         "fair_value_gaps": [
