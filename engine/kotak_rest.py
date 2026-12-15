@@ -15,15 +15,54 @@ class KotakRESTError(RuntimeError):
     pass
 
 
+def _normalize_mobile(value: str) -> str:
+    """Kotak Neo expects the registered Indian mobile number with +91."""
+    raw = (value or "").strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if len(digits) == 10:
+        return "+91" + digits
+    if len(digits) == 12 and digits.startswith("91"):
+        return "+" + digits
+    if raw.startswith("+") and len(digits) >= 10:
+        return "+" + digits
+    raise KotakRESTError(
+        "Mobile number format is invalid. Enter the registered 10-digit "
+        "Indian mobile number; the client adds +91 automatically."
+    )
+
+
+def _api_error(response, step: str) -> str:
+    """Return a useful API error without printing request credentials."""
+    try:
+        body = response.json()
+    except ValueError:
+        body = {}
+    message = ""
+    if isinstance(body, dict):
+        error = body.get("error")
+        if isinstance(error, list) and error and isinstance(error[0], dict):
+            message = str(error[0].get("message") or error[0].get("description") or "")
+        elif isinstance(error, dict):
+            message = str(error.get("message") or error.get("description") or "")
+        message = message or str(
+            body.get("message") or body.get("emsg") or body.get("description") or ""
+        )
+        data = body.get("data")
+        if not message and isinstance(data, dict):
+            message = str(data.get("message") or data.get("emsg") or "")
+    suffix = f" — {message[:240]}" if message else ""
+    return f"{step} failed; HTTP {response.status_code}{suffix}"
+
+
 class KotakREST:
     def __init__(self, consumer_key: str, mobile: str, ucc: str):
-        self.consumer_key = consumer_key
-        self.mobile = mobile
-        self.ucc = ucc
+        self.consumer_key = consumer_key.strip()
+        self.mobile = _normalize_mobile(mobile)
+        self.ucc = ucc.strip().upper()
         self.base_url = None
         self.session = requests.Session()
         self.headers = {
-            "Authorization": consumer_key,
+            "Authorization": self.consumer_key,
             "neo-fin-key": "neotradeapi",
             "Content-Type": "application/json",
         }
@@ -44,15 +83,20 @@ class KotakREST:
         first = self.session.post(
             BASE_URL + "/login/1.0/tradeApiLogin",
             headers=self.headers,
-            json={"mobileNumber": self.mobile, "ucc": self.ucc, "totp": totp},
+            json={
+                "mobileNumber": self.mobile,
+                "ucc": self.ucc,
+                "totp": totp,
+            },
             timeout=20,
         )
         try:
-            data = first.json().get("data", {})
+            first_body = first.json()
         except ValueError as exc:
             raise KotakRESTError("TOTP login returned invalid JSON.") from exc
-        if first.status_code != 200 or data.get("status") != "success":
-            raise KotakRESTError("TOTP login failed; HTTP " + str(first.status_code))
+        data = first_body.get("data", {}) if isinstance(first_body, dict) else {}
+        if first.status_code not in (200, 201) or data.get("status") != "success":
+            raise KotakRESTError(_api_error(first, "TOTP login"))
 
         mpin = getpass("Enter your 6-digit MPIN: ").strip()
         if len(mpin) != 6 or not mpin.isdigit():
@@ -67,11 +111,12 @@ class KotakREST:
             timeout=20,
         )
         try:
-            validated = second.json().get("data", {})
+            second_body = second.json()
         except ValueError as exc:
             raise KotakRESTError("MPIN validation returned invalid JSON.") from exc
-        if second.status_code != 200 or validated.get("status") != "success":
-            raise KotakRESTError("MPIN validation failed; HTTP " + str(second.status_code))
+        validated = second_body.get("data", {}) if isinstance(second_body, dict) else {}
+        if second.status_code not in (200, 201) or validated.get("status") != "success":
+            raise KotakRESTError(_api_error(second, "MPIN validation"))
         self.base_url = validated.get("baseUrl")
         if not self.base_url:
             raise KotakRESTError("Trading base URL missing in session response.")
