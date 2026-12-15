@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import os
+import time
 from getpass import getpass
 from pathlib import Path
 
@@ -70,6 +71,7 @@ class KotakREST:
         self.ucc = ucc.strip().upper()
         self.base_url = None
         self.session = requests.Session()
+        self._last_historical_request = 0.0
         self.headers = {
             "Authorization": self.consumer_key,
             "neo-fin-key": "neotradeapi",
@@ -173,7 +175,7 @@ class KotakREST:
 
     def historical_candles(self, token, from_date: str, to_date: str,
                            interval: str = "5min", exchange: str = "nse_fo"):
-        """Fetch read-only OHLCV candles for an active master-file token."""
+        """Fetch read-only OHLCV candles with pacing and bounded 429 retries."""
         if not self.base_url:
             raise KotakRESTError("Login first.")
         if interval not in self.HISTORICAL_INTERVALS:
@@ -190,20 +192,38 @@ class KotakREST:
         if exchange not in {"nse_cm", "nse_fo", "bse_cm", "bse_fo"}:
             raise ValueError("Unsupported historical exchange segment.")
 
+        # Space historical-data requests to reduce the chance of broker throttling.
+        wait_for_slot = 3.0 - (time.monotonic() - self._last_historical_request)
+        if wait_for_slot > 0:
+            time.sleep(wait_for_slot)
+
         url = self.base_url.rstrip("/") + "/market-data/1.0/historical/details"
-        response = self.session.get(
-            url,
-            headers={"Authorization": self.consumer_key, "Content-Type": "application/json"},
-            params={
-                "neosymbol": f"{exchange}|{token}",
-                "fromdate": from_date,
-                "todate": to_date,
-                "interval": interval,
-            },
-            timeout=30,
-        )
-        if not response.ok:
-            raise KotakRESTError(_api_error(response, "Historical candle request"))
+        params = {
+            "neosymbol": f"{exchange}|{token}",
+            "fromdate": from_date,
+            "todate": to_date,
+            "interval": interval,
+        }
+        for attempt in range(4):
+            self._last_historical_request = time.monotonic()
+            response = self.session.get(
+                url,
+                headers={"Authorization": self.consumer_key, "Content-Type": "application/json"},
+                params=params,
+                timeout=30,
+            )
+            if response.status_code == 429 and attempt < 3:
+                retry_after = response.headers.get("Retry-After", "")
+                try:
+                    delay = max(5.0, min(float(retry_after), 60.0))
+                except (TypeError, ValueError):
+                    delay = 5.0 * (2 ** attempt)
+                time.sleep(delay)
+                continue
+            if not response.ok:
+                raise KotakRESTError(_api_error(response, "Historical candle request"))
+            break
+
         try:
             payload = response.json()
         except ValueError as exc:
