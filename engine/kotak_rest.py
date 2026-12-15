@@ -1,4 +1,4 @@
-""""Read-only Kotak Neo REST session, NSE F&O master and quote client."""
+"""Read-only Kotak Neo REST session, NSE F&O master and quote client."""
 from __future__ import annotations
 
 import os
