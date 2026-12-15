@@ -1,62 +1,37 @@
 # WHITE KNIGHT CAPITAL — GROW MORE
 
-Android-first options trading assistant for the Indian market, designed around Kotak Neo integration.
+Android-first Indian stock-options research scanner using Kotak Neo REST market-data endpoints.
 
-## Current development stage
-This repository is being prepared for a safe, testable build. The first release must run in **paper-trading mode only**. Live order placement must remain disabled until broker integration, strategy rules, risk limits, and end-to-end tests are verified.
+## Safety status
+- Read-only market data; no place/modify/cancel order endpoint exists in this build.
+- PAPER / WATCH ONLY. Scanner output is not a CALL/PUT recommendation.
+- Do not store credentials, TOTP, MPIN, SID or session tokens in GitHub or source files.
 
-## Agreed product direction
-- Product: WHITE KNIGHT CAPITAL
-- Strategy name: GROW MORE
-- Platform: Android-first
-- Broker target: Kotak Neo
-- Market focus: Indian stock options (confirm instruments and expiry handling before live use)
-- Capital allocation ceiling: use no more than 80% of available capital
-- Deployment cap: never deploy more than ₹10,00,000, regardless of account size
-- Daily loss guard: stop new entries after a 10% daily loss threshold is reached
+## Risk policy
+- Maximum trading allocation: 80% of available account capital, capped at ₹10,00,000.
+- Configured per-trade stop budget: 3% of deployed capital; hard cap: 5%.
+- Daily loss lock: 10% of the permitted trading allocation.
+- These are configured guardrails, not evidence of strategy profitability. Live trading remains disabled.
 
-## Risk rules requiring final confirmation
-The conversation mentioned a 3% minimum stop-loss setting and also a 5% per-trade loss limit. These are not necessarily the same thing. They must be defined precisely (percentage of option premium, position value, deployed capital, or total account equity) before enabling live orders. Until then, the app must block live trading.
-
-## Safety requirements
-1. Paper trading is the default and only enabled mode in the initial build.
-2. Never store Kotak Neo passwords, MPIN, TOTP seeds, access tokens, or API secrets in source code or the APK.
-3. Broker credentials must be entered securely and must not be logged.
-4. Every order must pass capital-allocation, position-size, stop-loss, and daily-loss checks.
-5. Add a kill switch and a clear emergency stop.
-6. No claim of guaranteed returns. Options trading can lose the entire premium and may incur slippage.
-
-## Repository layout
-- `android/`: Android application
-- `engine/`: strategy and risk-control logic
-- `docs/`: setup, strategy, and release notes
-- `.github/workflows/`: automated build and test workflows
-
-## Build status
-Initial project scaffold. No live broker orders are enabled. APK generation will be added after the Android project and tests are in place.
-
-
-## Kotak Neo read-only option scanner
-
-The first market-data integration uses the official Kotak Neo Python SDK (`kotakneoapi`). It reads option-chain data only; it does not place or manage orders.
-
-### Install on Android / Termux
+## Termux setup
+Install runtime dependencies (use the active Termux Python environment):
 
 ```bash
 pkg update
-pkg install python
+pkg install python python-requests -y
 cd ~/CapXus-Trading
-python -m pip install -r requirements.txt
+python -m pip install requests
 ```
 
-Create an API application in the Kotak Neo API Dashboard and set the API token in the Termux session without committing it to Git:
+Set the three Kotak values in the Termux shell. Do not share them in chat or commit them:
 
 ```bash
-export KOTAK_CONSUMER_KEY='PASTE_YOUR_API_TOKEN_HERE'
-export KOTAK_ENVIRONMENT='prod'
+export NEO_CONSUMER_KEY='YOUR_CONSUMER_KEY'
+export NEO_MOBILE_NUMBER='YOUR_REGISTERED_MOBILE'
+export NEO_UCC='YOUR_UCC'
 ```
 
-Copy the example watchlist before editing:
+Copy and edit the example watchlist:
 
 ```bash
 cp config/watchlist.example.json config/watchlist.json
@@ -68,12 +43,10 @@ Run the read-only scanner:
 python -m scripts.run_scanner config/watchlist.json
 ```
 
-The watchlist contains example F&O underlyings. Kotak Neo validates each symbol against its current contracts; remove any symbol that is not available in your account/API universe. The scanner sorts returned CE/PE contracts by traded volume and open interest and labels them WATCH ONLY. It does not create a CALL/PUT recommendation or send an order.
+The program securely prompts for the current TOTP and MPIN using hidden input. It downloads the NSE F&O master, selects the nearest common stock-futures/options expiry, uses the stock future LTP as an approximate ATM reference, and requests only the ATM CE and PE quotes for each configured symbol.
 
-### Security and limitations
-
-- Never paste API token, MPIN, TOTP seed, session token or SID into GitHub files, screenshots, or chat.
-- Keep API token only in the local Termux environment; unset it after use with `unset KOTAK_CONSUMER_KEY`.
-- API key / application creation and a successful read-only API response are still required before market data can be considered connected.
-- The Android APK is not yet wired to this Python scanner. This scanner currently runs in Termux; Android-to-backend integration is a later step.
-- Paper trading only. Live order placement remains disabled.
+## Important limitations
+- A stock-future LTP is used as an approximate ATM reference; it is not a cash-market spot quote.
+- Only the nearest ATM CE/PE contracts are quoted to limit API requests. This is a watchlist snapshot, not a full option-chain analytics engine.
+- Market data, contract metadata, expiry conversion, lot sizes and quote freshness must be independently validated before any paper-strategy evaluation.
+- The Android APK is not yet connected to this Python scanner.
