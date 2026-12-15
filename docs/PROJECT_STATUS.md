@@ -1,22 +1,20 @@
 # Project Status
 
 ## Completed
-- GitHub repository access verified.
-- Product direction documented.
-- Capital allocation and deployment ceilings documented.
-- Paper-trading-first safety requirement documented.
+- GitHub repository and project scaffold.
+- Android dashboard with capital calculator and paper-only status.
+- SMC/ICT research building blocks for structure break and fair value gaps.
+- Risk engine calculates allocation as 80% of account capital, capped at ₹10,00,000.
+- Per-trade stop-loss budget: 3% of actual deployed trade capital.
+- Hard maximum loss per trade: 5% of actual deployed trade capital.
+- Daily loss lock: 10% of permitted trading allocation.
+- Automated tests for risk calculations and basic strategy building blocks.
 
 ## In progress
-- Android application scaffold.
-- Strategy engine interface.
-- Kotak Neo adapter design.
-- Automated tests and APK build workflow.
-
-## Blockers before live trading
-- Confirm exact meaning/base of 3% minimum stop loss.
-- Confirm exact meaning/base of 5% per-trade loss limit.
-- Validate GROW MORE entry/exit rules in writing.
-- Test Kotak Neo API authentication and order handling without placing live orders.
+- Android APK build and automated test workflows.
+- Kotak Neo market-data adapter design.
+- Backtesting and paper-trading execution simulator.
+- Complete SMC/ICT rule definitions and signal validation.
 
 ## Current safety state
-PAPER TRADING ONLY. Live order placement is not authorized or enabled.
+PAPER TRADING ONLY. Live order placement is not authorized or enabled. Market data is not connected; scanner outputs must not be treated as live trade signals.
