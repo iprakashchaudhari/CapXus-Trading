@@ -1,0 +1,13 @@
+{
+  "exchange": "nse_fo",
+  "option_chain_count": 40,
+  "symbols": [
+    "RELIANCE",
+    "HDFCBANK",
+    "ICICIBANK",
+    "SBIN",
+    "INFY",
+    "TCS"
+  ],
+  "min_option_volume": 1
+}
