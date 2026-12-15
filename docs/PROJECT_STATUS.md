@@ -18,3 +18,12 @@
 
 ## Current safety state
 PAPER TRADING ONLY. Live order placement is not authorized or enabled. Market data is not connected; scanner outputs must not be treated as live trade signals.
+
+
+## Latest market-data work
+- Added read-only Kotak Neo SDK adapter for expiries and option-chain endpoints.
+- Added a configurable stock F&O watchlist scanner; results are liquidity-sorted and explicitly marked WATCH ONLY.
+- Added mocked tests for the API adapter and scanner.
+- Added Termux setup instructions and environment-variable handling.
+- Still awaiting the user's Kotak Neo API application/token and first successful API response.
+- Scanner currently runs in Termux; Android APK is not yet connected to this Python service.
