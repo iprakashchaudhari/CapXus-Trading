@@ -1,8 +1,4 @@
-"""Read-only stock-option scanner using Kotak Neo REST and the NSE F&O master.
-
-For each configured stock, it uses the nearest stock-future LTP as an ATM reference,
-then checks only the matching-expiry ATM CE and PE quotes. Output is WATCH ONLY.
-"""
+"""Read-only stock-option scanner plus historical-candle SMC/ICT research."""
 from __future__ import annotations
 
 import csv
@@ -12,6 +8,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from engine.kotak_rest import KotakREST
+from engine.smc_ict import Candle, scan as scan_smc_ict
 
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -54,6 +51,49 @@ def load_fno_rows(path: Path) -> list[dict]:
     return rows
 
 
+def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
+                     lookback_days: int = 10) -> dict:
+    """Analyze historical FUTSTK candles; output research labels only."""
+    today = datetime.now(IST).date()
+    start = today - timedelta(days=lookback_days)
+    raw = broker.historical_candles(
+        future["token"],
+        from_date=start.isoformat(),
+        to_date=today.isoformat(),
+        interval=interval,
+        exchange="nse_fo",
+    )
+    candles = []
+    for row in raw:
+        if not isinstance(row, (list, tuple)) or len(row) < 5:
+            continue
+        try:
+            # Kotak candle row: timestamp, open, high, low, close, volume, oi.
+            candles.append(Candle(high=float(row[2]), low=float(row[3]), close=float(row[4])))
+        except (TypeError, ValueError, IndexError):
+            continue
+
+    result = scan_smc_ict(candles)
+    return {
+        "status": "OK" if result.bias != "INSUFFICIENT_DATA" else "INSUFFICIENT_DATA",
+        "instrument": future["symbol"],
+        "interval": interval,
+        "candles_received": len(candles),
+        "bias": result.bias,
+        "fair_value_gaps": [
+            {
+                "direction": gap.direction,
+                "lower": gap.lower,
+                "upper": gap.upper,
+                "candle_index": gap.candle_index,
+            }
+            for gap in result.fair_value_gaps
+        ],
+        "label": "PAPER RESEARCH ONLY — NOT A TRADE SIGNAL",
+        "note": result.note,
+    }
+
+
 def main() -> int:
     config_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("config/watchlist.example.json")
     try:
@@ -61,6 +101,11 @@ def main() -> int:
         symbols = [str(value).strip().upper() for value in config.get("symbols", [])]
         if not symbols:
             raise ValueError("Watchlist has no symbols.")
+
+        interval = str(config.get("historical_interval", "5min"))
+        lookback_days = int(config.get("historical_lookback_days", 10))
+        if lookback_days < 1 or lookback_days > 30:
+            raise ValueError("historical_lookback_days must be between 1 and 30.")
 
         broker = KotakREST.from_environment()
         broker.login()
@@ -78,14 +123,21 @@ def main() -> int:
                 continue
             expiry = expiries[0]
             future = next(row for row in futures if row["expiry"] == expiry)
+            item = {
+                "underlying": name,
+                "status": "OK",
+                "reference_instrument": future["symbol"],
+                "expiry": expiry,
+            }
             try:
                 future_quote = broker.quote(future["token"])
-                spot_reference = float(future_quote["ltp"])
+                reference_price = float(future_quote["ltp"])
                 expiry_options = [row for row in options if row["expiry"] == expiry]
                 strikes = sorted(set(row["strike"] for row in expiry_options))
-                atm = min(strikes, key=lambda strike: abs(strike - spot_reference))
+                atm = min(strikes, key=lambda strike: abs(strike - reference_price))
                 selected = {
-                    side: next((row for row in expiry_options if row["strike"] == atm and row["option"] == side), None)
+                    side: next((row for row in expiry_options
+                                if row["strike"] == atm and row["option"] == side), None)
                     for side in ("CE", "PE")
                 }
                 quotes = {}
@@ -100,12 +152,26 @@ def main() -> int:
                         "ltp": quote.get("ltp"), "display_symbol": quote.get("display_symbol"),
                         "label": "WATCH ONLY — NOT A TRADE SIGNAL",
                     }
-                report.append({
-                    "underlying": name, "status": "OK", "reference_future_ltp": spot_reference,
-                    "expiry": expiry, "atm_strike": atm, "options": quotes,
+                item.update({
+                    "reference_future_ltp": reference_price,
+                    "atm_strike": atm,
+                    "options": quotes,
                 })
             except Exception as exc:
-                report.append({"underlying": name, "status": "QUOTE_ERROR", "error": str(exc)})
+                item["quote_status"] = "ERROR"
+                item["quote_error"] = str(exc)
+
+            try:
+                item["smc_ict_research"] = research_smc_ict(
+                    broker, future, interval=interval, lookback_days=lookback_days
+                )
+            except Exception as exc:
+                item["smc_ict_research"] = {
+                    "status": "HISTORICAL_DATA_UNAVAILABLE",
+                    "error": str(exc),
+                    "label": "NO STRATEGY RESULT — DO NOT INFER A TRADE",
+                }
+            report.append(item)
 
         print(json.dumps(report, indent=2, ensure_ascii=False))
         print("PAPER / READ-ONLY MODE — NO ORDERS PLACED.")
