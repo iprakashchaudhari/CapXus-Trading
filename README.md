@@ -151,3 +151,18 @@ Run the full unit test suite after pulling changes:
 python -m compileall -q engine scripts tests
 python -m unittest discover -s tests -v
 ```
+
+
+## GROW MORE paper trading (options premium simulation)
+
+Paper trading uses the latest read-only scanner snapshot. It records simulated ATM CE/PE entries only when the SMC/ICT confirmation field contains a bullish or bearish research candidate and the corresponding option premium quote is valid. It uses a configurable premium stop (default 20%) and a 2R target. Position quantity is rounded down to whole lots, with the existing 80% / ₹10 lakh allocation cap, 3% per-position risk budget, 10% daily loss lock, and maximum open-position count.
+
+After running the broker read-only scanner, update the persistent paper journal:
+
+```bash
+python -m engine.paper_trading --capital YOUR_PAPER_CAPITAL_IN_RUPEES
+```
+
+Use the same capital value every run. The journal is saved to `reports/paper_trading_journal.json`. Run the scanner again to refresh quotes and then run this command again to mark open positions and check simulated stop/target exits. No automatic background loop is installed; schedule or repeat the two read-only commands during market hours. Never enter broker passwords, TOTP or MPIN into the paper journal.
+
+**Important:** the default 20% premium stop is a simulation assumption, not a validated strategy parameter. This first version simulates option premiums using the scanner's periodic snapshots; it does not have tick-by-tick intrabar execution, option-chain historical backtesting, exchange charges, slippage, or guaranteed fill modelling. It is for controlled observation only, not a live-trading recommendation.
