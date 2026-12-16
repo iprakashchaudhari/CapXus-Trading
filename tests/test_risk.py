@@ -7,8 +7,12 @@ class RiskTests(unittest.TestCase):
     def test_allocation_is_80_percent_capped_at_ten_lakh(self):
         plan = build_risk_plan(2_000_000)
         self.assertEqual(plan.permitted_allocation, 1_000_000)
-        self.assertEqual(plan.trade_risk_budget, 30_000)
+        self.assertEqual(plan.trade_risk_budget, 0)
         self.assertEqual(plan.daily_loss_lock, 100_000)
+
+    def test_trade_risk_is_three_percent_of_actual_trade_deployment(self):
+        plan = build_risk_plan(500_000, trade_deployment=50_000)
+        self.assertEqual(plan.trade_risk_budget, 1_500)
 
     def test_small_account_allocation(self):
         plan = build_risk_plan(100_000)
