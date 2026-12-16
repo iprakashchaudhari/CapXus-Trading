@@ -9,7 +9,7 @@ Android-first Indian stock-options research scanner using Kotak Neo REST market-
 
 ## Risk policy
 - Maximum trading allocation: 80% of available account capital, capped at ₹10,00,000.
-- Configured per-trade stop budget: 3% of deployed capital; hard cap: 5%.
+- Maximum stop-loss per trade: 3% of the capital deployed in that trade.
 - Daily loss lock: 10% of the permitted trading allocation.
 - These are configured guardrails, not evidence of strategy profitability. Live trading remains disabled.
 
