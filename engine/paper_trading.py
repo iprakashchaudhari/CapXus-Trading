@@ -95,8 +95,12 @@ def process_scan(scan: dict, *, capital: float, journal_path: Path,
 
     daily_locked = float(state["realized_pnl"]) <= -daily_loss_limit
     opened = []
+    # Do not re-enter a contract that was already closed during this paper session.
     existing = {(p["underlying"], p["side"], p["expiry"], p["strike"])
                 for p in state["open_positions"]}
+    existing.update((p["underlying"], p["side"], p["expiry"], p["strike"])
+                    for p in state["closed_positions"]
+                    if p.get("exit_time", "").startswith(day))
     if not daily_locked and len(state["open_positions"]) < max_open_positions:
         for item in scan.get("results", []):
             research = item.get("smc_ict_research") or {}
