@@ -122,3 +122,14 @@ python -m scripts.validate_history
 ```
 
 This is a data-quality check only. It does not establish that the data is complete, correctly adjusted, or suitable for a profitable strategy.
+
+
+## All-stock historical paper backtest
+
+After validating exported files, run the simplified confirmation backtest across the entire historical data directory:
+
+```bash
+python -m scripts.run_backtest_all
+```
+
+The JSON report is saved to `reports/all_stock_backtest.json`. Optional arguments include `--warmup`, `--rr`, `--cost-per-unit` and `--max-holding-bars`. Cost defaults to zero and must be set to a realistic estimate for meaningful research. Results are per-symbol underlying price points per unit; they are not option returns, rupee P&L or a portfolio performance claim.
