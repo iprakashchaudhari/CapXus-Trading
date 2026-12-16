@@ -92,3 +92,22 @@ python -m scripts.run_backtest data/sample_ohlc.json --warmup 100 --rr 2 --cost-
 ```
 
 The sample above is only a format illustration, not market data. Use verified historical candles, correct chronological order, realistic brokerage/taxes/slippage costs, and enough out-of-sample data. This backtest uses simplified confirmation rules, price-point P&L (not option-premium P&L), and no lot/contract multiplier. It is a research diagnostic, not a deployable options strategy.
+
+
+## Export historical data for all stock F&O underlyings
+
+Download read-only NSE stock-futures candles for offline research:
+
+```bash
+python -m scripts.export_history --days 5 --interval 5min
+```
+
+By default, the exporter uses the latest NSE F&O master, selects the nearest available stock-futures contract for each stock F&O underlying, and saves files under `data/historical/`. It skips an existing symbol file on later runs. To refresh files, use `--force`.
+
+Export selected symbols only:
+
+```bash
+python -m scripts.export_history --days 5 --interval 5min --symbols RELIANCE HDFCBANK SBIN
+```
+
+The `--days` limit follows the broker interval limits; for example, 5-minute candles allow up to 30 calendar days. Historical requests are paced, so exporting all stocks can take a while. Each JSON file includes timestamps and OHLC values and is marked as futures-underlying data, not option-premium data. Review data completeness and chronological order before backtesting.
