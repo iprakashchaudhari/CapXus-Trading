@@ -53,7 +53,8 @@ def summarize_trades(trades: list[dict]) -> dict:
 
 def run_confirmation_backtest(candles: Iterable[OHLC], warmup: int = 100,
                               reward_risk: float = 2.0, cost_per_unit: float = 0.0,
-                              max_holding_bars: int = 30, lookback: int = 50) -> dict:
+                              max_holding_bars: int = 30, lookback: int = 50,
+                              start_index: int | None = None) -> dict:
     """No-lookahead long/short proxy using next-open entries and stop-first exits."""
     bars = tuple(candles)
     if warmup < 20 or len(bars) <= warmup + 1:
@@ -61,8 +62,13 @@ def run_confirmation_backtest(candles: Iterable[OHLC], warmup: int = 100,
     if reward_risk <= 0 or cost_per_unit < 0 or max_holding_bars < 1:
         raise ValueError("Invalid reward_risk, cost_per_unit or max_holding_bars")
 
+    if start_index is not None and start_index < warmup:
+        raise ValueError("start_index must be >= warmup")
+    if start_index is not None and start_index >= len(bars) - 1:
+        raise ValueError("start_index must leave at least one entry candle")
+
     trades: list[BacktestTrade] = []
-    i = warmup
+    i = max(warmup, start_index or warmup)
     while i < len(bars) - 1:
         history = bars[:i + 1]
         compact = [Candle(x.high, x.low, x.close) for x in history]
