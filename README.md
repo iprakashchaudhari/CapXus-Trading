@@ -151,3 +151,22 @@ Run the full unit test suite after pulling changes:
 python -m compileall -q engine scripts tests
 python -m unittest discover -s tests -v
 ```
+
+
+## One-command offline research suite
+
+After historical candles have been exported, run the quality-gated research suite:
+
+```bash
+python -m scripts.run_research_suite --directory data/historical --pattern '*_5min.json' --warmup 100 --train-ratio 0.70 --rr 2 --cost-per-unit 0.05 --min-test-trades 10
+```
+
+This single command validates all matching candle files first. If any file is invalid or no files are found, it stops and does not run performance analysis. If validation passes, it runs both the all-symbol in-sample paper backtest and the chronological held-out test, then saves `reports/grow_more_research_suite.json`. The cost argument is only a user-supplied per-unit price-point estimate, not a complete brokerage/tax/slippage model. This remains offline futures-OHLC research, not options-premium P&L and not live trading.
+
+For live read-only market snapshots and SMC/ICT-style research, the separate broker scanner remains:
+
+```bash
+python -m scripts.run_scanner config/watchlist.json
+```
+
+The Python research suite does not need broker login or TOTP/MPIN.
