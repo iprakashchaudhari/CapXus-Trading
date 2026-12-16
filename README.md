@@ -50,3 +50,24 @@ The program securely prompts for the current TOTP and MPIN using hidden input. I
 - Only the nearest ATM CE/PE contracts are quoted per underlying to limit API requests. All-stock scans can take several minutes because historical-candle requests are paced to reduce broker throttling. This is not a full option-chain analytics engine.
 - Market data, contract metadata, expiry conversion, lot sizes and quote freshness must be independently validated before any paper-strategy evaluation.
 - The Android APK is not yet connected to this Python scanner.
+
+
+## Research modules
+- `engine/confirmation.py`: conservative multi-condition research confirmation using trend/event, premium-discount half-range, and recent FVG. No candidate is emitted unless all checks agree.
+- `engine/confirmation.py` also includes an OHLC-based displacement/order-block candidate helper. The broker historical parser currently retains only high/low/close, so the scanner deliberately does not invent order blocks from incomplete OHLC.
+- `engine/risk.py`: allocation, trade-risk budget, daily-loss-lock and lot-rounded position-size calculators. These are planning guardrails only and are not connected to order placement.
+- `engine/backtest.py` and `scripts/run_backtest.py`: summarize an externally generated list of simulated paper P&L results. This is not a candle-by-candle strategy backtest and does not establish profitability.
+
+## Tests
+Run all unit tests:
+
+```bash
+python -m unittest discover -s tests -v
+python -m compileall -q engine scripts
+```
+
+## Known gaps before any live-use discussion
+- The confirmation rules are simplified proxies, not full discretionary SMC/ICT.
+- No independently validated historical strategy backtest, slippage/fees model, walk-forward test, or paper-trading track record is included.
+- No Android APK/dashboard exists yet.
+- No order placement is implemented. Keep the project in paper/read-only mode.
