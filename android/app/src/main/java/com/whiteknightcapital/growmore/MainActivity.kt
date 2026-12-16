@@ -20,6 +20,7 @@ class MainActivity : Activity() {
     private val green = 0xFF176B3A.toInt()
     private val formatter = NumberFormat.getCurrencyInstance(Locale("en", "IN"))
     private lateinit var reportResult: TextView
+    private lateinit var paperResult: TextView
 
     private fun text(value: String, size: Float = 15f, bold: Boolean = false): TextView =
         TextView(this).apply {
@@ -99,6 +100,24 @@ class MainActivity : Activity() {
         reportResult = text("No report imported yet.", 14f)
         content.addView(reportResult)
 
+        content.addView(section("Paper trading journal"))
+        content.addView(text(
+            "Import the local paper_trading_journal.json created by the Termux paper session. " +
+            "This displays simulated positions only; it does not refresh broker quotes."
+        ))
+        content.addView(Button(this).apply {
+            this.text = "IMPORT PAPER JOURNAL JSON"
+            setOnClickListener {
+                val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = "application/json"
+                }
+                startActivityForResult(intent, REQUEST_JOURNAL)
+            }
+        })
+        paperResult = text("No paper journal imported yet.", 14f)
+        content.addView(paperResult)
+
         content.addView(section("CALL / PUT scanner"))
         content.addView(text("Scanner status: NOT CONNECTED", 15f, true).apply {
             setTextColor(0xFF9A5B00.toInt())
@@ -128,8 +147,35 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Android API; retained for broad device compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != REQUEST_REPORT || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
+        if (requestCode == REQUEST_JOURNAL) {
+            try {
+                val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: throw IllegalArgumentException("Could not read selected file.")
+                val root = JSONObject(json)
+                val open = root.optJSONArray("open_positions")
+                val closed = root.optJSONArray("closed_positions")
+                val openCount = open?.length() ?: 0
+                val closedCount = closed?.length() ?: 0
+                val capital = root.optDouble("capital", 0.0)
+                val realized = root.optDouble("realized_pnl", 0.0)
+                val unrealized = root.optDouble("unrealized_pnl", 0.0)
+                val dailyLock = root.optBoolean("daily_loss_locked", false)
+                paperResult.text = "PAPER JOURNAL IMPORTED — SIMULATION ONLY" +
+                    "\\nCapital: " + formatter.format(capital) +
+                    "\\nOpen positions: $openCount  |  Closed: $closedCount" +
+                    "\\nRealized P&L: " + formatter.format(realized) +
+                    "\\nUnrealized P&L: " + formatter.format(unrealized) +
+                    "\\nDaily loss lock: " + if (dailyLock) "ACTIVE" else "Not active" +
+                    "\\nLast scan: " + root.optString("last_scan_at", "Unknown") +
+                    "\\n\\nImported snapshot only. Confirm fresh broker data in Termux."
+            } catch (error: Exception) {
+                paperResult.text = "Could not import paper journal: " + (error.message ?: "Invalid JSON")
+            }
+            return
+        }
+        if (requestCode != REQUEST_REPORT) return
         try {
             val json = contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
                 ?: throw IllegalArgumentException("Could not read selected file.")
@@ -165,5 +211,6 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_REPORT = 4102
+        private const val REQUEST_JOURNAL = 4103
     }
 }
