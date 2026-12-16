@@ -43,10 +43,10 @@ Run the read-only scanner:
 python -m scripts.run_scanner config/watchlist.json
 ```
 
-The program securely prompts for the current TOTP and MPIN using hidden input. It downloads the NSE F&O master, selects the nearest common stock-futures/options expiry, uses the stock future LTP as an approximate ATM reference, and requests only the ATM CE and PE quotes for each configured symbol.
+The program securely prompts for the current TOTP and MPIN using hidden input. It downloads the latest NSE F&O master and, by default, discovers every unique underlying that has both stock futures and stock options. It then selects the nearest common expiry, uses the stock future LTP as an approximate ATM reference, and requests the ATM CE and PE quotes for each underlying. Set `\"scan_all_fno\": false` in the config to use only the configured `symbols` watchlist.
 
 ## Important limitations
 - A stock-future LTP is used as an approximate ATM reference; it is not a cash-market spot quote.
-- Only the nearest ATM CE/PE contracts are quoted to limit API requests. This is a watchlist snapshot, not a full option-chain analytics engine.
+- Only the nearest ATM CE/PE contracts are quoted per underlying to limit API requests. All-stock scans can take several minutes because historical-candle requests are paced to reduce broker throttling. This is not a full option-chain analytics engine.
 - Market data, contract metadata, expiry conversion, lot sizes and quote freshness must be independently validated before any paper-strategy evaluation.
 - The Android APK is not yet connected to this Python scanner.
