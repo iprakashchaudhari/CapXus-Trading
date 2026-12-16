@@ -9,5 +9,6 @@
     "INFY",
     "TCS"
   ],
-  "min_option_volume": 1
+  "min_option_volume": 1,
+  "scan_all_fno": true
 }
