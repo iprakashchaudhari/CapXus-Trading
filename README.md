@@ -49,7 +49,7 @@ The program securely prompts for the current TOTP and MPIN using hidden input. I
 - A stock-future LTP is used as an approximate ATM reference; it is not a cash-market spot quote.
 - Only the nearest ATM CE/PE contracts are quoted per underlying to limit API requests. All-stock scans can take several minutes because historical-candle requests are paced to reduce broker throttling. This is not a full option-chain analytics engine.
 - Market data, contract metadata, expiry conversion, lot sizes and quote freshness must be independently validated before any paper-strategy evaluation.
-- The Android APK is not yet connected to this Python scanner.
+- The Android APK is not directly connected to this Python scanner. Import the generated paper journal JSON into the app to view the latest saved simulation snapshot.
 
 
 ## Research modules
@@ -70,7 +70,7 @@ python -m compileall -q engine scripts
 ## Known gaps before any live-use discussion
 - The confirmation rules are simplified proxies, not full discretionary SMC/ICT.
 - No independently validated historical strategy backtest, slippage/fees model, walk-forward test, or paper-trading track record is included.
-- No Android APK/dashboard exists yet.
+- Android APK dashboard exists; it imports offline backtest and paper-journal JSON. It does not connect directly to Kotak Neo or run the Python scanner.
 - No order placement is implemented. Keep the project in paper/read-only mode.
 
 
@@ -177,3 +177,8 @@ python -m scripts.run_paper_session --capital YOUR_PAPER_CAPITAL_IN_RUPEES
 ```
 
 The command prompts for Kotak TOTP and MPIN locally, performs the read-only scanner, and updates the simulated options journal only if the scan succeeds. Repeat during market hours to refresh marks. The full-universe scan can take several minutes because historical requests are rate-limited; do not assume it is a one-minute/tick feed.
+
+
+## Android dashboard — paper journal import
+
+Build the debug APK with the Android APK GitHub Actions workflow. On the phone, run the Termux paper session to create/update `reports/paper_trading_journal.json`. In the Android app choose **IMPORT PAPER JOURNAL JSON** and select that file (copy it to a location accessible through Android's document picker if needed). This is an imported snapshot, not a live feed; rerun the Termux scanner to refresh market quotes. The app remains paper-only.
