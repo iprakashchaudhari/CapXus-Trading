@@ -10,5 +10,6 @@
     "TCS"
   ],
   "min_option_volume": 1,
-  "scan_all_fno": true
+  "scan_all_fno": true,
+  "confirmation_lookback": 50
 }
