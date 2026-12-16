@@ -111,3 +111,14 @@ python -m scripts.export_history --days 5 --interval 5min --symbols RELIANCE HDF
 ```
 
 The `--days` limit follows the broker interval limits; for example, 5-minute candles allow up to 30 calendar days. Historical requests are paced, so exporting all stocks can take a while. Each JSON file includes timestamps and OHLC values and is marked as futures-underlying data, not option-premium data. Review data completeness and chronological order before backtesting.
+
+
+## Historical data quality validation
+
+After exporting candles, validate JSON structure, OHLC ranges, timestamp presence/order, duplicate timestamps and candle-count metadata:
+
+```bash
+python -m scripts.validate_history
+```
+
+This is a data-quality check only. It does not establish that the data is complete, correctly adjusted, or suitable for a profitable strategy.
