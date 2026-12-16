@@ -2,7 +2,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from scripts.export_history import choose_futures, export_history, parse_candles
+from datetime import date
+
+from scripts.export_history import choose_futures, date_range_for_days, export_history, parse_candles
 
 
 class FakeBroker:
@@ -14,6 +16,16 @@ class FakeBroker:
 
 
 class ExportHistoryTests(unittest.TestCase):
+    def test_30_day_window_is_exactly_30_inclusive_dates(self):
+        start, end = date_range_for_days(date(2026, 12, 16), 30)
+        self.assertEqual(start, "2026-11-17")
+        self.assertEqual(end, "2026-12-16")
+        self.assertEqual((date.fromisoformat(end) - date.fromisoformat(start)).days + 1, 30)
+
+    def test_one_day_window_uses_same_start_and_end(self):
+        self.assertEqual(date_range_for_days(date(2026, 12, 16), 1),
+                         ("2026-12-16", "2026-12-16"))
+
     def test_parse_candles_converts_numeric_values_and_skips_bad_rows(self):
         rows = parse_candles([["t", "1", "3", "0.5", "2", "10"], ["bad"]])
         self.assertEqual(len(rows), 1)
