@@ -42,7 +42,7 @@ def detect_order_blocks(candles: Iterable[OHLC], lookback: int = 80) -> list[dic
     """Basic displacement-based OB candidates; not a validated institutional order-flow model."""
     bars = tuple(candles)[-lookback:]
     found = []
-    for i in range(1, len(bars) - 1):
+    for i in range(0, len(bars) - 1):
         prev, impulse = bars[i], bars[i + 1]
         span = max(impulse.high - impulse.low, 1e-12)
         body = abs(impulse.close - impulse.open)
