@@ -13,7 +13,8 @@ class RiskPlan:
 def build_risk_plan(account_capital: float, allocation_pct: float = 0.80,
                     allocation_cap: float = 1_000_000.0,
                     trade_risk_pct: float = 0.03,
-                    daily_loss_pct: float = 0.10) -> RiskPlan:
+                    daily_loss_pct: float = 0.10,
+                    trade_deployment: float = 0.0) -> RiskPlan:
     if account_capital <= 0:
         raise ValueError("account_capital must be positive")
     if not 0 < allocation_pct <= 1:
@@ -24,8 +25,12 @@ def build_risk_plan(account_capital: float, allocation_pct: float = 0.80,
         raise ValueError("trade_risk_pct must be in (0, 5%]")
     if not 0 < daily_loss_pct <= 0.10:
         raise ValueError("daily_loss_pct must be in (0, 10%]")
+    if trade_deployment < 0:
+        raise ValueError("trade_deployment cannot be negative")
     allocation = min(account_capital * allocation_pct, allocation_cap)
-    return RiskPlan(account_capital, allocation, allocation * trade_risk_pct,
+    if trade_deployment > allocation:
+        raise ValueError("trade_deployment cannot exceed permitted allocation")
+    return RiskPlan(account_capital, allocation, trade_deployment * trade_risk_pct,
                     allocation * daily_loss_pct)
 
 
