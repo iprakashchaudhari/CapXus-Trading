@@ -63,7 +63,8 @@ def select_underlyings(rows: list[dict], configured_symbols: list[str], scan_all
 
 
 def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
-                     lookback_days: int = 10, max_fvg_zones: int = 10) -> dict:
+                     lookback_days: int = 10, max_fvg_zones: int = 10,
+                     confirmation_lookback: int = 50) -> dict:
     """Analyze historical FUTSTK candles; output research labels only."""
     today = datetime.now(IST).date()
     start = today - timedelta(days=lookback_days)
@@ -98,7 +99,7 @@ def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
         "candles_received": len(candles),
         "bias": result.bias,
         "market_structure": analyze_structure(candles),
-        "confirmation": confirmation_report(candles, ohlc_candles=ohlc_candles),
+        "confirmation": confirmation_report(candles, lookback=confirmation_lookback, ohlc_candles=ohlc_candles),
         "fvg_zones_total": len(result.fair_value_gaps),
         "fvg_zones_returned": len(latest_gaps),
         "fair_value_gaps": [
@@ -127,6 +128,9 @@ def main() -> int:
         if lookback_days < 1 or lookback_days > 30:
             raise ValueError("historical_lookback_days must be between 1 and 30.")
         max_fvg_zones = int(config.get("max_fvg_zones", 10))
+        confirmation_lookback = int(config.get("confirmation_lookback", 50))
+        if confirmation_lookback < 20 or confirmation_lookback > 500:
+            raise ValueError("confirmation_lookback must be between 20 and 500.")
         if max_fvg_zones < 1 or max_fvg_zones > 50:
             raise ValueError("max_fvg_zones must be between 1 and 50.")
 
@@ -192,7 +196,7 @@ def main() -> int:
             try:
                 item["smc_ict_research"] = research_smc_ict(
                     broker, future, interval=interval, lookback_days=lookback_days,
-                    max_fvg_zones=max_fvg_zones
+                    max_fvg_zones=max_fvg_zones, confirmation_lookback=confirmation_lookback
                 )
             except Exception as exc:
                 item["smc_ict_research"] = {
