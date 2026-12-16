@@ -51,6 +51,16 @@ def load_fno_rows(path: Path) -> list[dict]:
     return rows
 
 
+def select_underlyings(rows: list[dict], configured_symbols: list[str], scan_all_fno: bool) -> list[str]:
+    """Return configured symbols or every underlying with matching stock futures and options."""
+    if not scan_all_fno:
+        return list(dict.fromkeys(str(value).strip().upper() for value in configured_symbols if str(value).strip()))
+
+    futures = {row["underlying"] for row in rows if row.get("kind") == "FUTSTK"}
+    options = {row["underlying"] for row in rows if row.get("kind") == "OPTSTK"}
+    return sorted(futures & options)
+
+
 def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
                      lookback_days: int = 10, max_fvg_zones: int = 10) -> dict:
     """Analyze historical FUTSTK candles; output research labels only."""
@@ -104,9 +114,8 @@ def main() -> int:
     config_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("config/watchlist.example.json")
     try:
         config = json.loads(config_path.read_text(encoding="utf-8"))
-        symbols = [str(value).strip().upper() for value in config.get("symbols", [])]
-        if not symbols:
-            raise ValueError("Watchlist has no symbols.")
+        configured_symbols = [str(value).strip().upper() for value in config.get("symbols", [])]
+        scan_all_fno = bool(config.get("scan_all_fno", True))
 
         interval = str(config.get("historical_interval", "5min"))
         lookback_days = int(config.get("historical_lookback_days", 10))
@@ -121,6 +130,11 @@ def main() -> int:
         master_path = broker.download_nse_fo_master()
         rows = load_fno_rows(master_path)
         print("NSE F&O master loaded:", len(rows), "valid stock-option/future contracts")
+        symbols = select_underlyings(rows, configured_symbols, scan_all_fno)
+        if not symbols:
+            raise ValueError("No underlyings have both stock futures and stock options.")
+        print("Scanning", len(symbols), "unique NSE stock F&O underlyings",
+              "(all F&O stocks)" if scan_all_fno else "(configured watchlist)")
         report = []
 
         for name in symbols:
