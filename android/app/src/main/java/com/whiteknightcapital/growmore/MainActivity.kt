@@ -167,7 +167,7 @@ class MainActivity : Activity() {
                     "\\nOpen positions: $openCount  |  Closed: $closedCount" +
                     "\\nRealized P&L: " + formatter.format(realized) +
                     "\\nUnrealized P&L: " + formatter.format(unrealized) +
-                    "\\nDaily loss lock: " + if (dailyLock) "ACTIVE" else "Not active" +
+                    "\\nDaily loss lock: " + (if (dailyLock) "ACTIVE" else "Not active") +
                     "\\nLast scan: " + root.optString("last_scan_at", "Unknown") +
                     "\\n\\nImported snapshot only. Confirm fresh broker data in Termux."
             } catch (error: Exception) {
