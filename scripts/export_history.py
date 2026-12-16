@@ -15,6 +15,13 @@ from engine.kotak_rest import KotakREST
 from scripts.run_scanner import IST, load_fno_rows, select_underlyings
 
 
+def date_range_for_days(today, days: int) -> tuple[str, str]:
+    """Return an inclusive calendar-date window containing exactly `days` dates."""
+    if days < 1:
+        raise ValueError("days must be at least 1")
+    return (today - timedelta(days=days - 1)).isoformat(), today.isoformat()
+
+
 def parse_candles(raw: list) -> list[dict]:
     """Convert Kotak [timestamp, open, high, low, close, volume, ...] rows."""
     result = []
@@ -134,8 +141,7 @@ def main() -> int:
         if not symbols:
             raise ValueError("No stock F&O underlyings found in the NSE F&O master.")
         today = datetime.now(IST).date()
-        end_date = today.isoformat()
-        start_date = (today - timedelta(days=args.days)).isoformat()
+        start_date, end_date = date_range_for_days(today, args.days)
         print(f"Exporting {len(symbols)} stock(s), {args.interval}, {start_date} to {end_date}.")
         print("Kotak historical requests are paced; exporting all stocks can take time.")
         result = export_history(broker, futures, symbols, start_date, end_date,
