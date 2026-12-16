@@ -146,7 +146,8 @@ def main() -> int:
               "(all F&O stocks)" if scan_all_fno else "(configured watchlist)")
         report = []
 
-        for name in symbols:
+        for index, name in enumerate(symbols, start=1):
+            print(f"[{index}/{len(symbols)}] Scanning {name}...", flush=True)
             futures = [row for row in rows if row["underlying"] == name and row["kind"] == "FUTSTK"]
             options = [row for row in rows if row["underlying"] == name and row["kind"] == "OPTSTK"]
             expiries = sorted(set(row["expiry"] for row in futures) & set(row["expiry"] for row in options))
@@ -206,7 +207,16 @@ def main() -> int:
                 }
             report.append(item)
 
+        output_path = Path("reports/latest_scan.json")
+        output_path.parent.mkdir(parents=True, exist_ok=True)
+        output_path.write_text(json.dumps({
+            "created_at_ist": datetime.now(IST).isoformat(),
+            "symbols_scanned": len(report),
+            "results": report,
+            "label": "PAPER RESEARCH ONLY — NOT A TRADE SIGNAL",
+        }, indent=2, ensure_ascii=False), encoding="utf-8")
         print(json.dumps(report, indent=2, ensure_ascii=False))
+        print(f"Scan report saved: {output_path}", flush=True)
         print("PAPER / READ-ONLY MODE — NO ORDERS PLACED.")
         return 0
     except Exception as exc:
