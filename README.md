@@ -166,3 +166,14 @@ python -m engine.paper_trading --capital YOUR_PAPER_CAPITAL_IN_RUPEES
 Use the same capital value every run. The journal is saved to `reports/paper_trading_journal.json`. Run the scanner again to refresh quotes and then run this command again to mark open positions and check simulated stop/target exits. No automatic background loop is installed; schedule or repeat the two read-only commands during market hours. Never enter broker passwords, TOTP or MPIN into the paper journal.
 
 **Important:** the default 20% premium stop is a simulation assumption, not a validated strategy parameter. This first version simulates option premiums using the scanner's periodic snapshots; it does not have tick-by-tick intrabar execution, option-chain historical backtesting, exchange charges, slippage, or guaranteed fill modelling. It is for controlled observation only, not a live-trading recommendation.
+
+
+### One-command paper session
+
+For a single full scan followed by a paper journal update, run:
+
+```bash
+python -m scripts.run_paper_session --capital YOUR_PAPER_CAPITAL_IN_RUPEES
+```
+
+The command prompts for Kotak TOTP and MPIN locally, performs the read-only scanner, and updates the simulated options journal only if the scan succeeds. Repeat during market hours to refresh marks. The full-universe scan can take several minutes because historical requests are rate-limited; do not assume it is a one-minute/tick feed.
