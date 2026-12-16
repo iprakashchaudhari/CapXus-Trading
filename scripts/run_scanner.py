@@ -116,6 +116,48 @@ def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
     }
 
 
+def build_scan_summary(results: list[dict]) -> dict:
+    """Build a compact, count-only overview without interpreting candidates as signals."""
+    summary = {
+        "symbols_total": len(results),
+        "quote_ok": 0,
+        "quote_errors": 0,
+        "history_ok": 0,
+        "history_unavailable": 0,
+        "bullish_research_candidates": 0,
+        "bearish_research_candidates": 0,
+        "no_confirmation": 0,
+        "liquidity_sweeps_detected": 0,
+        "market_bias": {"BULLISH": 0, "BEARISH": 0, "RANGE": 0, "UNKNOWN": 0},
+    }
+    for item in results:
+        if item.get("quote_status") == "ERROR":
+            summary["quote_errors"] += 1
+        elif item.get("status") == "OK":
+            summary["quote_ok"] += 1
+        research = item.get("smc_ict_research") or {}
+        if research.get("status") == "OK":
+            summary["history_ok"] += 1
+        elif research.get("status") == "HISTORICAL_DATA_UNAVAILABLE":
+            summary["history_unavailable"] += 1
+        confirmation = research.get("confirmation") or {}
+        candidate = confirmation.get("candidate", "NONE")
+        if candidate == "BULLISH_RESEARCH_CANDIDATE":
+            summary["bullish_research_candidates"] += 1
+        elif candidate == "BEARISH_RESEARCH_CANDIDATE":
+            summary["bearish_research_candidates"] += 1
+        elif confirmation:
+            summary["no_confirmation"] += 1
+        structure = research.get("market_structure") or {}
+        bias = structure.get("trend", "UNKNOWN")
+        if bias not in summary["market_bias"]:
+            bias = "UNKNOWN"
+        summary["market_bias"][bias] += 1
+        if structure.get("liquidity_sweep") not in (None, "", "NONE"):
+            summary["liquidity_sweeps_detected"] += 1
+    return summary
+
+
 def main() -> int:
     config_path = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("config/watchlist.example.json")
     try:
@@ -207,14 +249,18 @@ def main() -> int:
                 }
             report.append(item)
 
+        summary = build_scan_summary(report)
         output_path = Path("reports/latest_scan.json")
         output_path.parent.mkdir(parents=True, exist_ok=True)
         output_path.write_text(json.dumps({
             "created_at_ist": datetime.now(IST).isoformat(),
             "symbols_scanned": len(report),
+            "summary": summary,
             "results": report,
             "label": "PAPER RESEARCH ONLY — NOT A TRADE SIGNAL",
         }, indent=2, ensure_ascii=False), encoding="utf-8")
+        print("\\nSCAN SUMMARY")
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
         print(json.dumps(report, indent=2, ensure_ascii=False))
         print(f"Scan report saved: {output_path}", flush=True)
         print("PAPER / READ-ONLY MODE — NO ORDERS PLACED.")
