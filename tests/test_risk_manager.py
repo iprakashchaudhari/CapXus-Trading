@@ -18,10 +18,10 @@ class RiskManagerTests(unittest.TestCase):
         # ₹5 lakh account -> ₹4 lakh allowed trading fund -> ₹40,000 daily lock.
         self.assertEqual(self.rm.daily_loss_limit(Decimal("500000")), Decimal("40000.0000"))
 
-    def test_per_trade_budgets_are_based_on_actual_trade_deployment(self):
-        # ₹50,000 deployed -> ₹1,500 3% stop budget and ₹2,500 5% hard cap.
+    def test_per_trade_maximum_loss_is_three_percent_of_trade_deployment(self):
+        # ₹50,000 deployed -> maximum loss budget is ₹1,500 (3%).
         self.assertEqual(self.rm.per_trade_stop_budget(Decimal("50000")), Decimal("1500.00"))
-        self.assertEqual(self.rm.per_trade_max_loss(Decimal("50000")), Decimal("2500.00"))
+        self.assertEqual(self.rm.per_trade_max_loss(Decimal("50000")), Decimal("1500.00"))
 
     def test_live_mode_is_blocked(self):
         result = self.rm.check_entry(
@@ -49,9 +49,9 @@ class RiskManagerTests(unittest.TestCase):
             proposed_stop_loss_amount=Decimal("1501"),
         )
         self.assertFalse(result.allowed)
-        self.assertIn("3% stop-loss", result.reason)
+        self.assertIn("3% per-trade maximum", result.reason)
 
-    def test_valid_paper_trade_is_allowed(self):
+    def test_valid_paper_trade_at_exactly_three_percent_is_allowed(self):
         result = self.rm.check_entry(
             mode=TradingMode.PAPER, available_capital=Decimal("100000"),
             proposed_deployment=Decimal("50000"), daily_loss_so_far=Decimal("0"),
