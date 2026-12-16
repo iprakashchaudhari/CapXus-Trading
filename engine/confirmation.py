@@ -57,7 +57,7 @@ def detect_order_blocks(candles: Iterable[OHLC], lookback: int = 80) -> list[dic
     return found[-10:]
 
 
-def confirmation_report(candles: Iterable[Candle], lookback: int = 50) -> dict:
+def confirmation_report(candles: Iterable[Candle], lookback: int = 50, ohlc_candles: Iterable[OHLC] | None = None) -> dict:
     bars = tuple(candles)
     if len(bars) < 20:
         return {"status": "INSUFFICIENT_DATA", "candidate": "NONE",
@@ -83,7 +83,7 @@ def confirmation_report(candles: Iterable[Candle], lookback: int = 50) -> dict:
         "status": "OK", "candidate": candidate, "market_structure": structure,
         "premium_discount": pd,
         "recent_fvg_count": len(recent_gaps),
-        "order_blocks": "OHLC input required; not inferred from incomplete OHLC data",
+        "order_blocks": detect_order_blocks(ohlc_candles) if ohlc_candles is not None else [],
         "reasons": reasons,
         "label": "PAPER RESEARCH ONLY — NOT A TRADE SIGNAL",
     }
