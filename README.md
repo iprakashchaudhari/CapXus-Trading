@@ -56,7 +56,7 @@ The program securely prompts for the current TOTP and MPIN using hidden input. I
 - `engine/confirmation.py`: conservative multi-condition research confirmation using trend/event, premium-discount half-range, and recent FVG. No candidate is emitted unless all checks agree.
 - `engine/confirmation.py` also includes an OHLC-based displacement/order-block candidate helper. The scanner passes the broker candle OHLC fields to it; detections remain simplified candidates, not validated institutional order blocks.
 - `engine/risk.py`: allocation, trade-risk budget, daily-loss-lock and lot-rounded position-size calculators. These are planning guardrails only and are not connected to order placement.
-- `engine/backtest.py` and `scripts/run_backtest.py`: summarize an externally generated list of simulated paper P&L results. This is not a candle-by-candle strategy backtest and does not establish profitability.
+- `engine/backtest.py` and `scripts/run_backtest.py`: candle-by-candle historical paper simulation. Signals use closed candles and enter on the next candle open; stop is assumed first if stop and target are touched in the same candle. Supply chronological OHLC data exported from a trusted source. Costs default to zero and must be configured realistically.
 
 ## Tests
 Run all unit tests:
@@ -64,6 +64,7 @@ Run all unit tests:
 ```bash
 python -m unittest discover -s tests -v
 python -m compileall -q engine scripts
+
 ```
 
 ## Known gaps before any live-use discussion
@@ -71,3 +72,23 @@ python -m compileall -q engine scripts
 - No independently validated historical strategy backtest, slippage/fees model, walk-forward test, or paper-trading track record is included.
 - No Android APK/dashboard exists yet.
 - No order placement is implemented. Keep the project in paper/read-only mode.
+
+
+## Offline historical paper backtest
+
+Prepare a JSON file containing chronological OHLC candles (oldest first), for example:
+
+```json
+[
+  {"open": 100.0, "high": 102.0, "low": 99.0, "close": 101.0},
+  {"open": 101.0, "high": 103.0, "low": 100.5, "close": 102.5}
+]
+```
+
+Run:
+
+```bash
+python -m scripts.run_backtest data/sample_ohlc.json --warmup 100 --rr 2 --cost-per-unit 0.05
+```
+
+The sample above is only a format illustration, not market data. Use verified historical candles, correct chronological order, realistic brokerage/taxes/slippage costs, and enough out-of-sample data. This backtest uses simplified confirmation rules, price-point P&L (not option-premium P&L), and no lot/contract multiplier. It is a research diagnostic, not a deployable options strategy.
