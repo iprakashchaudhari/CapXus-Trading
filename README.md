@@ -133,3 +133,21 @@ python -m scripts.run_backtest_all
 ```
 
 The JSON report is saved to `reports/all_stock_backtest.json`. Optional arguments include `--warmup`, `--rr`, `--cost-per-unit` and `--max-holding-bars`. Cost defaults to zero and must be set to a realistic estimate for meaningful research. Results are per-symbol underlying price points per unit; they are not option returns, rupee P&L or a portfolio performance claim.
+
+
+## Chronological out-of-sample validation
+
+After exporting and validating a longer historical window, run a chronological train/test evaluation:
+
+```bash
+python -m scripts.run_walkforward --warmup 100 --train-ratio 0.70 --rr 2 --cost-per-unit 0.05 --min-test-trades 10
+```
+
+The script uses the first 70% of candles for in-sample research and the final 30% as a held-out test window. Earlier candles remain available only as warm-up context for test indicators; test entries are restricted to the test boundary. It reports test-period results and a ranking only for symbols with at least the configured minimum number of test trades. The cost argument is a user-supplied per-unit price-point estimate on each side, not an exchange/broker fee calculator. Results remain futures price-point research, not option-premium or rupee returns. A single split is not repeated walk-forward validation and does not establish profitability.
+
+Run the full unit test suite after pulling changes:
+
+```bash
+python -m compileall -q engine scripts tests
+python -m unittest discover -s tests -v
+```
