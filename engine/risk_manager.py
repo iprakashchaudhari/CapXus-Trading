@@ -2,8 +2,7 @@
 
 Percentages are calculated on the trading allocation, not total account equity:
 - Trading allocation: min(80% of account capital, ₹10,00,000)
-- Per-trade stop-loss budget: 3% of the capital deployed in that trade
-- Hard maximum loss per trade: 5% of that trade's deployed capital
+- Maximum stop-loss per trade: 3% of the capital deployed in that trade
 - Daily loss lock: 10% of the trading allocation
 No broker orders are placed by this module.
 """
@@ -28,7 +27,7 @@ class RiskManager:
     MAX_DEPLOYMENT = Decimal("1000000")
     ALLOCATION_FRACTION = Decimal("0.80")
     PER_TRADE_STOP_FRACTION = Decimal("0.03")
-    PER_TRADE_MAX_LOSS_FRACTION = Decimal("0.05")
+    PER_TRADE_MAX_LOSS_FRACTION = Decimal("0.03")
     DAILY_LOSS_FRACTION = Decimal("0.10")
 
     def max_deployment(self, available_capital: Decimal) -> Decimal:
@@ -83,7 +82,5 @@ class RiskManager:
         if not stop_loss_defined or stop_loss <= 0:
             return reject("A valid stop-loss amount is required.")
         if stop_loss > self.per_trade_max_loss(deployment):
-            return reject("Proposed stop-loss exceeds the 5% per-trade maximum loss.")
-        if stop_loss > self.per_trade_stop_budget(deployment):
-            return reject("Proposed stop-loss exceeds the configured 3% stop-loss budget.")
+            return reject("Proposed stop-loss exceeds the 3% per-trade maximum loss.")
         return RiskDecision(True, "Paper-trading risk checks passed.", ceiling)
