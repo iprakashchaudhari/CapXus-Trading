@@ -110,7 +110,7 @@ Export selected symbols only:
 python -m scripts.export_history --days 5 --interval 5min --symbols RELIANCE HDFCBANK SBIN
 ```
 
-The `--days` limit follows the broker interval limits; for example, 5-minute candles allow up to 30 calendar days. Historical requests are paced, so exporting all stocks can take a while. Each JSON file includes timestamps and OHLC values and is marked as futures-underlying data, not option-premium data. Review data completeness and chronological order before backtesting.
+The `--days` limit follows the broker interval limits; for example, 5-minute candles allow up to 30 inclusive calendar dates (the exporter calculates start date as end date minus `days - 1`). Historical requests are paced, so exporting all stocks can take a while. Each JSON file includes timestamps and OHLC values and is marked as futures-underlying data, not option-premium data. Review data completeness and chronological order before backtesting.
 
 
 ## Historical data quality validation
