@@ -54,7 +54,7 @@ The program securely prompts for the current TOTP and MPIN using hidden input. I
 
 ## Research modules
 - `engine/confirmation.py`: conservative multi-condition research confirmation using trend/event, premium-discount half-range, and recent FVG. No candidate is emitted unless all checks agree.
-- `engine/confirmation.py` also includes an OHLC-based displacement/order-block candidate helper. The broker historical parser currently retains only high/low/close, so the scanner deliberately does not invent order blocks from incomplete OHLC.
+- `engine/confirmation.py` also includes an OHLC-based displacement/order-block candidate helper. The scanner passes the broker candle OHLC fields to it; detections remain simplified candidates, not validated institutional order blocks.
 - `engine/risk.py`: allocation, trade-risk budget, daily-loss-lock and lot-rounded position-size calculators. These are planning guardrails only and are not connected to order placement.
 - `engine/backtest.py` and `scripts/run_backtest.py`: summarize an externally generated list of simulated paper P&L results. This is not a candle-by-candle strategy backtest and does not establish profitability.
 
