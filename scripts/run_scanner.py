@@ -9,7 +9,7 @@ from pathlib import Path
 
 from engine.kotak_rest import KotakREST
 from engine.smc_ict import Candle, analyze_structure, scan as scan_smc_ict
-from engine.confirmation import confirmation_report
+from engine.confirmation import OHLC, confirmation_report
 
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -75,12 +75,15 @@ def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
         exchange="nse_fo",
     )
     candles = []
+    ohlc_candles = []
     for row in raw:
         if not isinstance(row, (list, tuple)) or len(row) < 5:
             continue
         try:
             # Kotak candle row: timestamp, open, high, low, close, volume, oi.
-            candles.append(Candle(high=float(row[2]), low=float(row[3]), close=float(row[4])))
+            ohlc = OHLC(open=float(row[1]), high=float(row[2]), low=float(row[3]), close=float(row[4]))
+            ohlc_candles.append(ohlc)
+            candles.append(Candle(high=ohlc.high, low=ohlc.low, close=ohlc.close))
         except (TypeError, ValueError, IndexError):
             continue
 
@@ -95,7 +98,7 @@ def research_smc_ict(broker: KotakREST, future: dict, interval: str = "5min",
         "candles_received": len(candles),
         "bias": result.bias,
         "market_structure": analyze_structure(candles),
-        "confirmation": confirmation_report(candles),
+        "confirmation": confirmation_report(candles, ohlc_candles=ohlc_candles),
         "fvg_zones_total": len(result.fair_value_gaps),
         "fvg_zones_returned": len(latest_gaps),
         "fair_value_gaps": [
