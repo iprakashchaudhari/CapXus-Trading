@@ -1,6 +1,8 @@
 import unittest
 
-from engine.confirmation import OHLC, detect_order_blocks, premium_discount
+from engine.confirmation import (
+    OHLC, confirmation_report, detect_order_blocks, premium_discount,
+)
 from engine.smc_ict import Candle
 
 
@@ -23,6 +25,13 @@ class ConfirmationTests(unittest.TestCase):
     def test_invalid_ohlc_rejected(self):
         with self.assertRaises(ValueError):
             OHLC(12, 10, 8, 9)
+
+    def test_insufficient_data_has_explicit_confirmation_diagnostics(self):
+        result = confirmation_report([Candle(10, 8, 9)] * 10)
+        self.assertEqual(result["candidate"], "NONE")
+        self.assertIn("confirmation_checks", result)
+        self.assertIn("market_trend", result["confirmation_checks"])
+        self.assertTrue(result["reasons"])
 
 
 if __name__ == "__main__":
