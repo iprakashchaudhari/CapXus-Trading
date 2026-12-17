@@ -182,3 +182,22 @@ The command prompts for Kotak TOTP and MPIN locally, performs the read-only scan
 ## Android dashboard — paper journal import
 
 Build the debug APK with the Android APK GitHub Actions workflow. On the phone, run the Termux paper session to create/update `reports/paper_trading_journal.json`. In the Android app choose **IMPORT PAPER JOURNAL JSON** and select that file (copy it to a location accessible through Android's document picker if needed). This is an imported snapshot, not a live feed; rerun the Termux scanner to refresh market quotes. The app remains paper-only.
+
+
+## Repeated paper scan loop (experimental)
+
+Run repeated read-only scan + paper-ledger cycles during weekday NSE market hours:
+
+```bash
+python -m scripts.run_paper_loop --capital 50000 --config config/watchlist.json --interval-minutes 15
+```
+
+Stop with Ctrl+C. The interval is measured after each complete scan, so a full-universe scan can make the actual gap longer. The current Kotak REST login asks for TOTP and MPIN on every cycle; enter them only in Termux when prompted. This loop is therefore supervised/manual-login paper simulation, not unattended automation or a live WebSocket feed. The simple weekday/time gate does not include exchange holidays. Keep Termux open and disable Android battery optimization for it if appropriate; Android can still terminate background work.
+
+Run a single immediate cycle for testing:
+
+```bash
+python -m scripts.run_paper_loop --capital 50000 --run-once
+```
+
+This does not change the strategy filters, does not force trades, and never places broker orders. No signal means no paper entry. The Android dashboard still imports snapshots and is not a live-connected app.
