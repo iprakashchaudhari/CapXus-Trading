@@ -59,10 +59,10 @@ def detect_order_blocks(candles: Iterable[OHLC], lookback: int = 80) -> list[dic
 
 def _insufficient_report() -> dict:
     checks = {
-        "structure_trend": {"passed": False, "observed": "UNKNOWN", "required": "BULLISH or BEARISH"},
-        "structure_event": {"passed": False, "observed": "INSUFFICIENT_DATA", "required": "directional BOS or CHOCH"},
-        "premium_discount": {"passed": False, "observed": "UNKNOWN", "required": "DISCOUNT for bullish / PREMIUM for bearish"},
-        "recent_fvg": {"passed": False, "observed": 0, "required": "same-direction FVG in latest 12 candles"},
+        "market_trend": {"passed": False, "observed": "UNKNOWN", "required": "BULLISH or BEARISH"},
+        "directional_bos_choch": {"passed": False, "observed": "INSUFFICIENT_DATA", "required": "directional BOS or CHOCH"},
+        "premium_discount_location": {"passed": False, "observed": "UNKNOWN", "required": "DISCOUNT for bullish / PREMIUM for bearish"},
+        "recent_same_direction_fvg": {"passed": False, "observed": 0, "required": "same-direction FVG in latest 12 candles"},
     }
     return {
         "status": "INSUFFICIENT_DATA", "candidate": "NONE",
